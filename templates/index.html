@@ -1,0 +1,74 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EuroSync Pay</title><link rel="icon" href="/logo.png">
+<style>
+:root{--scuro:#1f3440;--verde:#1f8f68}*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 "Roboto Condensed",system-ui,sans-serif;background:#eef4f2;color:#17222d}
+header{display:flex;justify-content:space-between;align-items:center;padding:.6rem 1.2rem;background:linear-gradient(90deg,var(--scuro),var(--verde));color:#fff}
+header b{font-size:1.4rem;display:flex;gap:.5rem;align-items:center}header img{width:44px;height:44px;border-radius:50%}
+.app{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 68px)}nav{background:#fff;padding:1rem .5rem}
+nav a{display:block;padding:.65rem;border-radius:8px;color:inherit;text-decoration:none;transition:.2s}nav a:hover,nav a.on{background:#d9efe6;transform:translateX(4px)}
+main{padding:1rem;min-width:0}.due{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;align-items:start}
+.box{background:#fff;border-radius:14px;padding:1.1rem;margin-bottom:1rem;box-shadow:0 3px 14px #1f344018;animation:su .5s ease both}
+.verde{background:var(--verde);color:#fff}.blu{background:var(--scuro);color:#fff}.oro{background:#c97c0b;color:#fff}
+.grande{display:block;font-size:2rem;font-weight:700}
+label{display:block;font-weight:700;margin-top:.5rem}input,select{width:100%;font:inherit;padding:.55rem;border:1px solid #aebdb8;border-radius:8px}
+input[type=checkbox]{width:auto}
+button{font:inherit;font-weight:700;background:#2b5870;color:#fff;border:0;border-radius:8px;padding:.6rem 1.1rem;margin-top:.7rem;cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-2px)}:focus-visible{outline:3px solid #f2a900}
+.qr{position:relative;width:170px;margin:.6rem auto;background:#fff;padding:8px;border-radius:10px;overflow:hidden}.qr img{width:100%;display:block}
+.qr:after{content:"";position:absolute;left:0;right:0;height:3px;background:#2ee59d;animation:scan 2s ease-in-out infinite alternate}
+.passi{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:.85rem;font-weight:700}
+.passi span{display:block;font-size:2rem;filter:grayscale(1);opacity:.4}.passi .fatto span{filter:none;opacity:1;animation:pop .6s ease both}
+.login{max-width:760px;margin:auto;text-align:center}.login .box{text-align:left}.mascotte{width:190px;animation:vola 3s ease-in-out infinite}
+.msg{background:#fff3cf;padding:.6rem;border-radius:8px;animation:su .4s}
+.moneta{position:fixed;top:-50px;font-size:2rem;color:#c99400;animation:cadi 2.2s ease-in forwards;pointer-events:none}
+@keyframes su{from{opacity:0;transform:translateY(18px)}}@keyframes vola{50%{transform:translateY(-12px)}}
+@keyframes scan{from{top:4%}to{top:96%}}@keyframes pop{50%{transform:scale(1.4)}}@keyframes cadi{to{top:105vh;transform:rotate(540deg)}}
+@media(max-width:700px){.app{grid-template-columns:1fr}nav{display:flex;overflow-x:auto;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important}.moneta{display:none}}
+</style></head><body>
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+<header><b><img src="/logo.png" alt="">EuroSync Pay</b>
+{% if u %}<form method="post" action="/esci">{{ csrf() }}{{ u.nome }} <button>Esci</button></form>{% endif %}</header>
+{% if u %}<div class="app"><nav>
+{% for k,n in ([('dashboard','📊 Dashboard'),('nuova','📄 Nuova Parcella'),('registro','🗂️ Registro Incassi'),('clienti','👥 Clienti'),('wallet','👛 My Wallet')] if u.ruolo=='azienda' else [('registro','📄 Le mie parcelle'),('wallet','👛 My Wallet')]) %}
+<a href="/?p={{ k }}" class="{{ 'on' if pagina==k }}">{{ n }}</a>{% endfor %}</nav>{% endif %}
+<main class="{{ 'login' if not u }}">
+{% for m in get_flashed_messages() %}<p class="msg" role="status">{{ m }}</p>{% endfor %}
+{% if not u %}
+<img class="mascotte" src="/logo.png" alt="Salvadanaio con monete e banconote"><h1>Paga, traccia e risparmia l’1%</h1>
+<div class="due">
+<form class="box" method="post" action="/accedi">{{ csrf() }}<h2>Accedi</h2>
+<label>Email o PEC<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><button>Entra</button></form>
+<form class="box" method="post" action="/registrati">{{ csrf() }}<h2>Crea account</h2>
+<label>Sono<select name="ruolo"><option value="cittadino">Cittadino</option><option value="azienda">Azienda / professionista</option></select></label>
+<label>Nome<input name="nome" required></label><label>Email (per l’azienda: PEC)<input type="email" name="email" required></label>
+<label>Nuova password (almeno 8 caratteri)<input type="password" name="password" minlength="8" required></label><button>Registrati</button></form></div>
+{% elif pagina=='nuova' %}
+<h1>Nuova Parcella</h1><div class="due"><div>
+<form class="box" method="post" action="/parcella">{{ csrf() }}
+<label>Email del cliente<input type="email" name="cliente" list="lista" required></label><datalist id="lista">{% for c in clienti %}<option>{{ c }}</option>{% endfor %}</datalist>
+<label>Descrizione<input name="descrizione" required></label><label>Importo totale (€)<input name="importo" inputmode="decimal" required></label><button>Calcola e Genera</button></form>
+{% if ultima %}<div class="box"><h2>Calcolo dei pagamenti</h2>Euro digitale <span class="grande">{{ ultima.digitale|euro }}</span>Bonifico SEPA <span class="grande">{{ ultima.sepa|euro }}</span></div>
+{% set n = 0 if ultima.stato=='da pagare' else (2 if ultima.stato=='attesa bonifico' else 4) %}
+<div class="box passi">{% for i,t in [('💳','Pagamento'),('💶','Incasso'),('🧾','Fattura XML (simulata)'),('✅','Riconciliazione')] %}<div class="{{ 'fatto' if loop.index<=n }}"><span>{{ i }}</span>{{ t }}</div>{% endfor %}</div>{% endif %}</div>
+<div>{% if ultima and ultima.stato=='da pagare' %}<div class="box verde" style="text-align:center"><h2>PAGA CON EURO DIGITALE</h2><div class="qr"><img src="{{ qr[ultima.id] }}" alt="QR per aprire il pagamento"></div><span class="grande">{{ ultima.digitale|euro }}</span>Il cliente inquadra e accede</div>
+{% elif ultima %}<div class="box">Stato: <b>{{ ultima.stato }}</b></div>{% endif %}</div></div>
+{% elif pagina=='dashboard' %}
+<h1>Dashboard</h1><div class="due"><div class="box blu">Incassato<span class="grande">{{ incassato|euro }}</span></div><div class="box oro">Da incassare<span class="grande">{{ attesa|euro }}</span></div><div class="box verde">My Wallet<span class="grande">{{ u.wallet|euro }}</span></div></div>
+{% elif pagina=='registro' %}
+<h1>{{ 'Registro Incassi' if u.ruolo=='azienda' else 'Le mie parcelle' }}</h1><div class="due">
+{% for r in ([ultima] if request.args.get('id') and ultima else righe) %}<div class="box"><h2>n. {{ r.id }}: {{ r.descr }}</h2>{{ r.cliente }}<span class="grande">{{ r.totale|euro }}</span>
+{% if r.sconto %}Dal wallet: {{ r.sconto|euro }}<br>{% endif %}Euro digitale {{ r.digitale|euro }}, SEPA {{ r.sepa|euro }}<br>Stato: <b>{{ r.stato }}</b>
+{% if u.ruolo=='cittadino' and r.stato=='da pagare' %}<form method="post" action="/paga/{{ r.id }}">{{ csrf() }}
+<label>Carta di PROVA<input name="carta" inputmode="numeric" placeholder="4242 4242 4242 4242" autocomplete="off" required></label><label><input type="checkbox" name="usa_wallet"> Usa il mio wallet</label><button>Paga ora</button></form>
+{% elif u.ruolo=='azienda' and r.stato=='attesa bonifico' %}<form method="post" action="/bonifico/{{ r.id }}">{{ csrf() }}<button>Conferma bonifico ricevuto</button></form>
+{% elif u.ruolo=='azienda' and r.stato=='da pagare' %}<div class="qr"><img src="{{ qr[r.id] }}" alt="QR parcella {{ r.id }}"></div>{% endif %}</div>
+{% else %}<p class="box">Ancora nessuna parcella.</p>{% endfor %}</div>
+{% elif pagina=='clienti' %}<h1>Clienti</h1>{% for c in clienti %}<div class="box">👤 {{ c }}</div>{% else %}<p class="box">I clienti compaiono dopo la prima parcella.</p>{% endfor %}
+{% else %}<h1>My Wallet</h1><div class="box verde">Saldo bonus<span class="grande">{{ u.wallet|euro }}</span></div>
+{% if u.ruolo=='azienda' %}<form class="box" method="post" action="/reinvesti">{{ csrf() }}<label>Importo da reinvestire (€)<input name="importo" inputmode="decimal" required></label><button>Reinvesti</button></form>{% else %}<p class="box">Spendilo spuntando “Usa il mio wallet” quando paghi.</p>{% endif %}{% endif %}
+<p><small>Progetto didattico: nessun denaro reale. Non usare carte o documenti veri.</small></p>
+</main>{% if u %}</div>{% endif %}
+{% if session.pop('festa', None) %}<script>for(let i=0;i<30;i++){const m=document.createElement('span');m.className='moneta';m.textContent='€';m.style.left=Math.random()*95+'vw';m.style.animationDelay=Math.random()+'s';document.body.append(m)}</script>{% endif %}
+</body></html>

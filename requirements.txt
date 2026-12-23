@@ -1,0 +1,4 @@
+Flask>=3.0
+segno>=1.6
+SQLAlchemy>=2.0
+psycopg[binary]>=3.1
