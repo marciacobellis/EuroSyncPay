@@ -47,13 +47,13 @@ def crea_admin():
     pw = os.environ.get("ADMIN_PASSWORD")
     if not pw or not ADMIN:
         return
-    dati = dict(password=generate_password_hash(pw, method="pbkdf2"), ruolo="entrambi")
+    dati = dict(nome=os.environ.get("ADMIN_NAME", "Marco Iacobellis"), password=generate_password_hash(pw, method="pbkdf2"), ruolo="entrambi")
     try:
         with db.begin() as c:
             # disattiva un eventuale vecchio account admin con un'altra email
             c.execute(update(U).where(U.c.ruolo == "entrambi", U.c.email != ADMIN).values(password="!"))
             if not c.execute(update(U).where(U.c.email == ADMIN).values(**dati)).rowcount:
-                c.execute(insert(U).values(email=ADMIN, nome="Admin", wallet=0, **dati))
+                c.execute(insert(U).values(email=ADMIN, wallet=0, **dati))
     except IntegrityError:
         pass  # creato nello stesso momento da un'altra istanza
 
@@ -130,13 +130,17 @@ def home():
             if r.stato == "da pagare":
                 link = url_for("apri", pid=r.id, c=secrets.token_hex(4), _external=True)
                 qr[r.id] = segno.make(link).svg_data_uri(scale=4)
+    info = {}
+    if clienti:
+        with db.connect() as c:
+            info = {r.email: r for r in c.execute(select(U).where(U.c.email.in_(clienti))).all()}
     ultima = next((r for r in righe if r.id == scelta), righe[0] if righe else None)
     incassato = sum((r.digitale if r.stato != "da pagare" else 0) + (r.sepa if r.stato == "pagata" else 0) for r in righe)
     if not u:
         return render_template("login.html", scheda=request.args.get("scheda", "accedi"),
                                tipo=request.args.get("tipo", "cittadino"))
     return render_template("index.html", u=u, pagina=pagina, righe=righe, ultima=ultima, qr=qr,
-                           clienti=clienti, incassato=incassato,
+                           clienti=clienti, info=info, incassato=incassato,
                            attesa=sum(r.totale - r.sconto for r in righe) - incassato)
 
 
