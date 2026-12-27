@@ -44,6 +44,9 @@ PR = Table("profili", meta, Column("utente", Integer, primary_key=True), Column(
 M = Table("movimenti", meta, Column("id", Integer, primary_key=True), Column("utente", Integer), Column("conto", String(10)),
           Column("importo", Integer), Column("descr", String(120)), Column("metodo", String(40)), Column("quando", DateTime))
 V = Table("visti", meta, Column("utente", Integer, primary_key=True), Column("ruolo", String(10), primary_key=True), Column("ultimo", Integer))
+BU = Table("budget", meta, Column("utente", Integer, primary_key=True), Column("limite", Integer))
+D = Table("divisioni", meta, Column("id", Integer, primary_key=True), Column("da", Integer), Column("a", String(120)),
+          Column("parcella", Integer), Column("importo", Integer), Column("stato", String(12)))
 meta.create_all(db)
 
 
@@ -150,7 +153,7 @@ def home():
         filtro = P.c.azienda == u.id if u.ruolo == "azienda" else P.c.cliente == u.email
         with db.connect() as c:
             righe = c.execute(select(P).where(filtro).order_by(P.c.id.desc())).all()
-        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "profilo"]
+        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "budget", "profilo"]
         if pagina not in valide:
             pagina = valide[1] if u.ruolo == "azienda" else "registro"
         clienti = sorted({r.cliente for r in righe})
@@ -165,7 +168,7 @@ def home():
     tipo = request.args.get("tipo")
     profilo = None
     if u:
-        tipo = tipo if tipo in ("cittadino", "azienda") else u.ruolo
+        tipo = u.ruolo  # ogni account vede solo i propri dati
         with db.connect() as c:
             profilo = c.execute(select(PR).where(PR.c.utente == u.id, PR.c.tipo == tipo)).first()
     ultima = next((r for r in righe if r.id == scelta), righe[0] if righe else None)
@@ -382,6 +385,118 @@ def salva_profilo():
     return redirect(url_for("home", p="profilo", tipo=tipo))
 
 
+CATEGORIE = [("🏥 Salute & Visite Mediche", "medic visita psic dentist fisio salute clinic"),
+             ("⚡ Utenze & Servizi", "luce gas acqua internet telefon bolletta utenz serviz"), ("🛒 Spese quotidiane", "")]
+
+
+def riepilogo(u):
+    ora = datetime.now(ZoneInfo("Europe/Rome"))
+    totali = [0, 0, 0]
+    with db.connect() as c:
+        descr = {r.id: r.descr.lower() for r in c.execute(select(P).where(P.c.cliente == u.email)).all()}
+        for m in c.execute(select(M).where(M.c.utente == u.id, M.c.conto == "avviso")).all():
+            t = m.quando.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Rome"))
+            numero = m.descr.split("n. ")[-1].split()[0]
+            if (t.year, t.month) == (ora.year, ora.month) and numero.isdigit():
+                d = descr.get(int(numero), "")
+                totali[next((i for i in (0, 1) if any(k in d for k in CATEGORIE[i][1].split())), 2)] += m.importo
+        limite = c.execute(select(BU.c.limite).where(BU.c.utente == u.id)).scalar() or 50000
+    usato = sum(totali)
+    return dict(usato=usato, limite=limite, percento=round(usato * 100 / limite),
+                voci=[(n, v) for (n, _), v in zip(CATEGORIE, totali)])
+
+
+@app.context_processor
+def aiuti_budget():
+    def dati_budget():
+        u = utente()
+        d = riepilogo(u)
+        with db.connect() as c:
+            d["mie"] = c.execute(select(D).where(D.c.da == u.id).order_by(D.c.id.desc())).all()
+            d["ricevute"] = c.execute(select(D, U.c.nome).join(U, U.c.id == D.c.da).where(D.c.a == u.email, D.c.stato == "attesa")).all()
+        d["contatti"] = list(dict.fromkeys(x.a for x in d["mie"]))[:3]
+        return d
+    return dict(dati_budget=dati_budget)
+
+
+def cittadino():
+    u = utente()
+    if not u or u.ruolo != "cittadino":
+        abort(403)
+    return u
+
+
+@app.post("/colore")
+def colore():
+    u, scelto = utente(), request.form.get("colore")
+    if not u or scelto not in COLORI:
+        abort(400)
+    mio = (PR.c.utente == u.id) & (PR.c.tipo == u.ruolo)
+    with db.begin() as c:
+        if not c.execute(update(PR).where(mio).values(colore=scelto)).rowcount:
+            c.execute(insert(PR).values(utente=u.id, tipo=u.ruolo, colore=scelto, cf="", indirizzo="", telefono="", iban=""))
+    return "", 204
+
+
+@app.post("/budget")
+def limite():
+    u = cittadino()
+    v = min(max(request.form.get("limite", 500, type=int), 100), 2000) * 100
+    with db.begin() as c:
+        if not c.execute(update(BU).where(BU.c.utente == u.id).values(limite=v)).rowcount:
+            c.execute(insert(BU).values(utente=u.id, limite=v))
+    return torna("budget")
+
+
+@app.post("/dividi")
+def dividi():
+    u, f = cittadino(), request.form
+    chi = list(dict.fromkeys(x.strip().lower() for x in f.get("contatti", "").split(",") if x.strip()))[:8]
+    with db.begin() as c:
+        blocca(c, u.id)
+        r = c.execute(select(P).where(P.c.id == f.get("parcella", type=int), P.c.cliente == u.email, P.c.stato == "pagata")).first()
+        if not r or not chi or any("@" not in x or len(x) > 120 or x == u.email for x in chi):
+            flash("Scegli una parcella pagata e scrivi le email dei contatti (non la tua).")
+            return torna("budget")
+        pagato = r.totale - r.sconto
+        modo = f.get("modo")
+        if modo == "personali":
+            quote = [centesimi(x) for x in f.get("importi", "").split(";") if x.strip()]
+        elif modo == "uguali":
+            quote = [pagato // (len(chi) + 1)] * len(chi)
+        else:
+            quote = [pagato // 2] if len(chi) == 1 else []
+        gia = c.execute(select(func.coalesce(func.sum(D.c.importo), 0)).where(
+            D.c.da == u.id, D.c.parcella == r.id, D.c.stato != "rifiutata")).scalar()
+        if len(quote) != len(chi) or not all(quote) or gia + sum(quote) > pagato:
+            flash("Quote non valide: a metà serve un solo contatto, e non puoi chiedere più di quanto hai pagato.")
+            return torna("budget")
+        for email, q in zip(chi, quote):
+            c.execute(insert(D).values(da=u.id, a=email, parcella=r.id, importo=q, stato="attesa"))
+    flash("Richiesta di divisione inviata.")
+    return torna("budget")
+
+
+@app.post("/rimborso/<int:rid>")
+def rimborso(rid):
+    u = cittadino()
+    accetta = request.form.get("scelta") == "accetta"
+    with db.begin() as c:
+        blocca(c, u.id)
+        d = c.execute(select(D).where(D.c.id == rid, D.c.a == u.email, D.c.stato == "attesa")).first()
+        if not d:
+            abort(404)
+        if accetta and saldo(c, u.id, "cittadino") < d.importo:
+            flash("Saldo del conto insufficiente: ricaricalo dal Conto Corrente.")
+            return torna("budget")
+        c.execute(update(D).where(D.c.id == rid).values(stato="accettata" if accetta else "rifiutata"))
+        if accetta:
+            muovi(c, u.id, "cittadino", -d.importo, f"Rimborso inviato (parcella n. {d.parcella})", "Split Pay")
+            muovi(c, d.da, "cittadino", d.importo, f"Rimborso ricevuto da {u.nome}"[:120], "Split Pay")
+    flash("Rimborso pagato." if accetta else "Richiesta rifiutata.")
+    return torna("budget")
+
+
 @app.context_processor
 def aiuti():
     def dati_conto():
@@ -473,7 +588,16 @@ def notifiche():
         da_pagare = [] if u.ruolo == "azienda" else c.execute(select(P).where(P.c.cliente == u.email, P.c.stato == "da pagare")).all()
     voci = [{"t": f"Da pagare: {r.descr} ({euro(r.totale)})", "h": f"/?p=registro&id={r.id}"} for r in da_pagare]
     voci += [{"t": f"✓ {m.descr}: {euro(m.importo)}", "h": "/?p=conto" if u.ruolo == "azienda" else "/?p=registro"} for m in mov]
-    return {"n": len(da_pagare) + sum(m.id > visto for m in mov), "voci": voci, "ultimo": mov[0].id if mov else 0}
+    extra = []
+    if u.ruolo == "cittadino":
+        with db.connect() as c:
+            for d in c.execute(select(D).where(D.c.a == u.email, D.c.stato == "attesa")).all():
+                extra.append({"t": f"Richiesta di rimborso: {euro(d.importo)}", "h": "/?p=budget"})
+        b = riepilogo(u)
+        if b["percento"] >= 80:
+            extra.append({"t": f"Hai usato il {b['percento']}% del budget mensile", "h": "/?p=budget"})
+    voci = extra + voci
+    return {"n": len(extra) + len(da_pagare) + sum(m.id > visto for m in mov), "voci": voci, "ultimo": mov[0].id if mov else 0}
 
 
 @app.post("/visto")
