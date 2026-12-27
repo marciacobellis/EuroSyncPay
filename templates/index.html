@@ -26,7 +26,8 @@ button:hover{transform:translateY(-2px)}:focus-visible{outline:3px solid #f2a900
 @keyframes scan{from{top:4%}to{top:96%}}@keyframes pop{50%{transform:scale(1.4)}}@keyframes cadi{to{top:105vh;transform:rotate(540deg)}}
 @media(max-width:700px){.app{grid-template-columns:1fr}nav{display:flex;overflow-x:auto;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*,*:after{animation:none!important}.moneta{display:none}}
-</style></head><body>
+.dark body{background:#0b121d;color:#eef4f8}.dark nav,.dark .box:not(.verde):not(.blu):not(.oro),.dark input,.dark select{background:#141f2e;color:#eef4f8}.dark nav a.on,.dark nav a:hover{background:#14453a}.dark .msg{color:#222}
+</style><script>if(localStorage.tema=='dark')document.documentElement.classList.add('dark')</script></head><body>
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
 <header><b><img src="/logo.png" alt="">EuroSync Pay</b>
 {% if u %}<form method="post" action="/esci">{{ csrf() }}{{ u.nome }} <button>Esci</button></form>{% endif %}</header>

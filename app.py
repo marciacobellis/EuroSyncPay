@@ -1,5 +1,11 @@
 """EuroSync Pay: progetto didattico. Account reali, denaro simulato."""
-import os, secrets
+import os, secrets, smtplib
+from datetime import timedelta
+from email.message import EmailMessage
+from html import escape
+from urllib.parse import urlsplit
+from itsdangerous import URLSafeTimedSerializer, BadData
+from types import SimpleNamespace
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import Flask, render_template, request, session, redirect, url_for, flash, abort
 from sqlalchemy import create_engine, MetaData, Table, Column, Integer, String, select, insert, update
@@ -33,6 +39,27 @@ P = Table("parcelle", meta, Column("id", Integer, primary_key=True), Column("azi
 PI = Table("piva", meta, Column("utente", Integer, primary_key=True), Column("numero", String(11)))
 meta.create_all(db)
 
+# Account personale per entrambe le aree: la password sta solo nelle variabili d'ambiente
+ADMIN = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+
+
+def crea_admin():
+    pw = os.environ.get("ADMIN_PASSWORD")
+    if not pw or not ADMIN:
+        return
+    dati = dict(password=generate_password_hash(pw, method="pbkdf2"), ruolo="entrambi")
+    try:
+        with db.begin() as c:
+            # disattiva un eventuale vecchio account admin con un'altra email
+            c.execute(update(U).where(U.c.ruolo == "entrambi", U.c.email != ADMIN).values(password="!"))
+            if not c.execute(update(U).where(U.c.email == ADMIN).values(**dati)).rowcount:
+                c.execute(insert(U).values(email=ADMIN, nome="Admin", wallet=0, **dati))
+    except IntegrityError:
+        pass  # creato nello stesso momento da un'altra istanza
+
+
+crea_admin()
+
 
 def centesimi(t):
     try:
@@ -57,7 +84,13 @@ def utente():
     if "uid" not in session:
         return None
     with db.connect() as c:
-        return c.execute(select(U).where(U.c.id == session["uid"])).first()
+        r = c.execute(select(U).where(U.c.id == session["uid"])).first()
+    if not r:
+        return None
+    u = SimpleNamespace(**r._mapping)
+    if u.ruolo == "entrambi":
+        u.ruolo = session.get("ruolo", "cittadino")
+    return u
 
 
 @app.before_request
@@ -105,6 +138,61 @@ def apri(pid):
     return redirect(url_for("home", p="registro", id=pid))
 
 
+MITTENTE = os.environ.get("SMTP_USER")
+CHIAVE_MAIL = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")
+firma = URLSafeTimedSerializer(app.secret_key, salt="verifica-email")
+
+
+def invia_mail(a, nome, link):
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"] = "Conferma il tuo accesso a EuroSync Pay", f"EuroSync Pay <{MITTENTE}>", a
+    m.set_content(f"Ciao {nome}, conferma l'accesso entro 10 minuti: {link}\nSe non sei stato tu, ignora questa email.")
+    m.add_alternative(f"""<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;text-align:center;padding:24px">
+<img src="cid:logo" width="110" alt="EuroSync Pay"><h1 style="color:#12243d">EuroSync Pay</h1>
+<p>Ciao {escape(nome)}, clicca il pulsante per verificare la tua email ed entrare.</p>
+<p><a href="{escape(link)}" style="display:inline-block;background:#0d9468;color:#fff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold">Verifica email</a></p>
+<p style="color:#667;font-size:12px">Il link vale 10 minuti. Se non sei stato tu, ignora questa email.</p></div>""", subtype="html")
+    with open(os.path.join(app.root_path, "public", "logo.png"), "rb") as f:
+        m.get_payload()[1].add_related(f.read(), "image", "png", cid="<logo>")
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=8) as smtp:
+        smtp.login(MITTENTE, CHIAVE_MAIL)
+        smtp.send_message(m)
+
+
+def apri_sessione(uid, ruolo, ricorda):
+    session.clear()
+    session["uid"], session["ruolo"] = uid, ruolo
+    session.permanent = ricorda
+
+
+def conferma(uid, email, nome, ruolo, ricorda=False):
+    """Manda il link di verifica. Senza posta configurata fa entrare subito."""
+    prima = urlsplit(request.referrer or "")
+    pagina = "/?" + prima.query if prima.query and "scheda=" not in prima.query and "tipo=" not in prima.query else "/?p=dashboard"
+    if not (MITTENTE and CHIAVE_MAIL):
+        apri_sessione(uid, ruolo, ricorda)
+        return redirect(pagina)
+    token = firma.dumps([uid, ruolo, ricorda, pagina])
+    try:
+        invia_mail(email, nome, url_for("verifica", token=token, _external=True))
+        flash(f"📩 Ti abbiamo scritto a {email}: clicca su “Verifica email” per entrare (guarda anche nello spam).")
+    except (OSError, smtplib.SMTPException):
+        app.logger.exception("Invio email fallito")
+        flash("Non riesco a inviare l'email di conferma. Riprova tra poco.")
+    return redirect(url_for("home", tipo=ruolo))
+
+
+@app.get("/verifica/<token>")
+def verifica(token):
+    try:
+        uid, ruolo, ricorda, pagina = firma.loads(token, max_age=int(timedelta(minutes=10).total_seconds()))
+    except BadData:
+        flash("Link scaduto o non valido: accedi di nuovo.")
+        return torna()
+    apri_sessione(uid, ruolo, ricorda)
+    return redirect(pagina)
+
+
 @app.post("/registrati")
 def registrati():
     f = request.form
@@ -112,6 +200,9 @@ def registrati():
     ruolo = "azienda" if f.get("ruolo") == "azienda" else "cittadino"
     piva = f.get("piva", "").strip()
     riprova = url_for("home", scheda="crea", tipo=ruolo)
+    if ADMIN and email == ADMIN:
+        flash("Indirizzo già registrato: usa Accedi.")
+        return redirect(url_for("home", tipo=ruolo))
     if "@" not in email or len(pw) < 8 or not nome:
         flash("Compila tutto: la password deve avere almeno 8 caratteri.")
         return redirect(riprova)
@@ -127,8 +218,7 @@ def registrati():
     except IntegrityError:
         flash("Indirizzo già registrato: usa Accedi.")
         return redirect(url_for("home", tipo=ruolo))
-    session["uid"] = uid
-    return torna()
+    return conferma(uid, email, nome, ruolo)
 
 
 @app.post("/accedi")
@@ -136,9 +226,9 @@ def accedi():
     f = request.form
     with db.connect() as c:
         u = c.execute(select(U).where(U.c.email == f.get("email", "").strip().lower())).first()
-    if u and u.ruolo == f.get("ruolo") and check_password_hash(u.password, f.get("password", "")):
-        session["uid"] = u.id
-        return redirect(request.referrer or url_for("home"))
+    ruolo = "azienda" if f.get("ruolo") == "azienda" else "cittadino"
+    if u and u.ruolo in (ruolo, "entrambi") and check_password_hash(u.password, f.get("password", "")):
+        return conferma(u.id, u.email, u.nome, ruolo, bool(f.get("ricorda")))
     flash("Dati errati. Controlla email, password e tipo di account.")
     return redirect(url_for("home", tipo=f.get("ruolo")))
 
