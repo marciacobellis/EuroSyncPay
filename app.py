@@ -152,7 +152,7 @@ def invia_mail(a, nome, link):
 <p>Ciao {escape(nome)}, clicca il pulsante per verificare la tua email ed entrare.</p>
 <p><a href="{escape(link)}" style="display:inline-block;background:#0d9468;color:#fff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:bold">Verifica email</a></p>
 <p style="color:#667;font-size:12px">Il link vale 10 minuti. Se non sei stato tu, ignora questa email.</p></div>""", subtype="html")
-    with open(os.path.join(app.root_path, "public", "logo.png"), "rb") as f:
+    with open(os.path.join(app.root_path, "templates", "logo.png"), "rb") as f:
         m.get_payload()[1].add_related(f.read(), "image", "png", cid="<logo>")
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=8) as smtp:
         smtp.login(MITTENTE, CHIAVE_MAIL)
