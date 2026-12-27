@@ -30,6 +30,7 @@ P = Table("parcelle", meta, Column("id", Integer, primary_key=True), Column("azi
           Column("cliente", String(120)), Column("descr", String(80)), Column("totale", Integer),
           Column("digitale", Integer), Column("sepa", Integer), Column("sconto", Integer, default=0),
           Column("stato", String(20), default="da pagare"))
+PI = Table("piva", meta, Column("utente", Integer, primary_key=True), Column("numero", String(11)))
 meta.create_all(db)
 
 
@@ -90,6 +91,9 @@ def home():
                 qr[r.id] = segno.make(link).svg_data_uri(scale=4)
     ultima = next((r for r in righe if r.id == scelta), righe[0] if righe else None)
     incassato = sum((r.digitale if r.stato != "da pagare" else 0) + (r.sepa if r.stato == "pagata" else 0) for r in righe)
+    if not u:
+        return render_template("login.html", scheda=request.args.get("scheda", "accedi"),
+                               tipo=request.args.get("tipo", "cittadino"))
     return render_template("index.html", u=u, pagina=pagina, righe=righe, ultima=ultima, qr=qr,
                            clienti=clienti, incassato=incassato,
                            attesa=sum(r.totale - r.sconto for r in righe) - incassato)
@@ -105,30 +109,38 @@ def apri(pid):
 def registrati():
     f = request.form
     email, pw, nome = f.get("email", "").strip().lower()[:120], f.get("password", ""), f.get("nome", "").strip()[:60]
-    ruolo = f.get("ruolo")
-    if ruolo not in ("azienda", "cittadino") or "@" not in email or len(pw) < 8 or not nome:
+    ruolo = "azienda" if f.get("ruolo") == "azienda" else "cittadino"
+    piva = f.get("piva", "").strip()
+    riprova = url_for("home", scheda="crea", tipo=ruolo)
+    if "@" not in email or len(pw) < 8 or not nome:
         flash("Compila tutto: la password deve avere almeno 8 caratteri.")
-        return torna()
+        return redirect(riprova)
+    if ruolo == "azienda" and not (len(piva) == 11 and piva.isdigit()):
+        flash("La Partita IVA deve avere 11 cifre.")
+        return redirect(riprova)
     try:
         with db.begin() as c:
-            nuovo = c.execute(insert(U).values(email=email, password=generate_password_hash(pw, method="pbkdf2"),
-                                               ruolo=ruolo, nome=nome, wallet=0))
-        session["uid"] = nuovo.inserted_primary_key[0]
+            uid = c.execute(insert(U).values(email=email, password=generate_password_hash(pw, method="pbkdf2"),
+                                             ruolo=ruolo, nome=nome, wallet=0)).inserted_primary_key[0]
+            if ruolo == "azienda":
+                c.execute(insert(PI).values(utente=uid, numero=piva))
     except IntegrityError:
         flash("Indirizzo già registrato: usa Accedi.")
-    return redirect(request.referrer or url_for("home"))
+        return redirect(url_for("home", tipo=ruolo))
+    session["uid"] = uid
+    return torna()
 
 
 @app.post("/accedi")
 def accedi():
-    email = request.form.get("email", "").strip().lower()
+    f = request.form
     with db.connect() as c:
-        u = c.execute(select(U).where(U.c.email == email)).first()
-    if u and check_password_hash(u.password, request.form.get("password", "")):
+        u = c.execute(select(U).where(U.c.email == f.get("email", "").strip().lower())).first()
+    if u and u.ruolo == f.get("ruolo") and check_password_hash(u.password, f.get("password", "")):
         session["uid"] = u.id
-    else:
-        flash("Email o password errati.")
-    return redirect(request.referrer or url_for("home"))
+        return redirect(request.referrer or url_for("home"))
+    flash("Dati errati. Controlla email, password e tipo di account.")
+    return redirect(url_for("home", tipo=f.get("ruolo")))
 
 
 @app.post("/esci")
