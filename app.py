@@ -37,7 +37,11 @@ P = Table("parcelle", meta, Column("id", Integer, primary_key=True), Column("azi
           Column("digitale", Integer), Column("sepa", Integer), Column("sconto", Integer, default=0),
           Column("stato", String(20), default="da pagare"))
 PI = Table("piva", meta, Column("utente", Integer, primary_key=True), Column("numero", String(11)))
+PR = Table("profili", meta, Column("utente", Integer, primary_key=True), Column("tipo", String(10), primary_key=True),
+           Column("cf", String(16)), Column("indirizzo", String(120)), Column("telefono", String(20)),
+           Column("iban", String(34)), Column("colore", String(10)))
 meta.create_all(db)
+COLORI = ["smeraldo", "notte", "viola", "rubino", "oro"]
 
 # Account personale per entrambe le aree: la password sta solo nelle variabili d'ambiente
 ADMIN = os.environ.get("ADMIN_EMAIL", "").strip().lower()
@@ -47,13 +51,13 @@ def crea_admin():
     pw = os.environ.get("ADMIN_PASSWORD")
     if not pw or not ADMIN:
         return
-    dati = dict(nome=os.environ.get("ADMIN_NAME", "Marco Iacobellis"), password=generate_password_hash(pw, method="pbkdf2"), ruolo="entrambi")
+    dati = dict(password=generate_password_hash(pw, method="pbkdf2"), ruolo="entrambi")
     try:
         with db.begin() as c:
             # disattiva un eventuale vecchio account admin con un'altra email
             c.execute(update(U).where(U.c.ruolo == "entrambi", U.c.email != ADMIN).values(password="!"))
             if not c.execute(update(U).where(U.c.email == ADMIN).values(**dati)).rowcount:
-                c.execute(insert(U).values(email=ADMIN, wallet=0, **dati))
+                c.execute(insert(U).values(email=ADMIN, nome=os.environ.get("ADMIN_NAME", "Marco Iacobellis"), wallet=0, **dati))
     except IntegrityError:
         pass  # creato nello stesso momento da un'altra istanza
 
@@ -122,25 +126,31 @@ def home():
         filtro = P.c.azienda == u.id if u.ruolo == "azienda" else P.c.cliente == u.email
         with db.connect() as c:
             righe = c.execute(select(P).where(filtro).order_by(P.c.id.desc())).all()
-        valide = ["dashboard", "nuova", "registro", "clienti", "wallet"] if u.ruolo == "azienda" else ["registro", "wallet"]
+        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "profilo"]
         if pagina not in valide:
             pagina = valide[1] if u.ruolo == "azienda" else "registro"
         clienti = sorted({r.cliente for r in righe})
         for r in righe:
             if r.stato == "da pagare":
                 link = url_for("apri", pid=r.id, c=secrets.token_hex(4), _external=True)
-                qr[r.id] = segno.make(link).svg_data_uri(scale=4)
+                qr[r.id] = segno.make(link, error="h").svg_data_uri(scale=8, border=1, light="#fff")
     info = {}
     if clienti:
         with db.connect() as c:
             info = {r.email: r for r in c.execute(select(U).where(U.c.email.in_(clienti))).all()}
+    tipo = request.args.get("tipo")
+    profilo = None
+    if u:
+        tipo = tipo if tipo in ("cittadino", "azienda") else u.ruolo
+        with db.connect() as c:
+            profilo = c.execute(select(PR).where(PR.c.utente == u.id, PR.c.tipo == tipo)).first()
     ultima = next((r for r in righe if r.id == scelta), righe[0] if righe else None)
     incassato = sum((r.digitale if r.stato != "da pagare" else 0) + (r.sepa if r.stato == "pagata" else 0) for r in righe)
     if not u:
         return render_template("login.html", scheda=request.args.get("scheda", "accedi"),
                                tipo=request.args.get("tipo", "cittadino"))
     return render_template("index.html", u=u, pagina=pagina, righe=righe, ultima=ultima, qr=qr,
-                           clienti=clienti, info=info, incassato=incassato,
+                           clienti=clienti, info=info, profilo=profilo, tipo_dati=tipo, colori=COLORI, incassato=incassato,
                            attesa=sum(r.totale - r.sconto for r in righe) - incassato)
 
 
@@ -314,6 +324,25 @@ def bonifico(pid):
             accredita(c, r.sepa, U.c.id == u.id, U.c.email == r.cliente)
             flash("Bonifico confermato.")
     return torna("registro")
+
+
+@app.post("/profilo")
+def salva_profilo():
+    u, f = utente(), request.form
+    if not u:
+        abort(403)
+    tipo = "azienda" if f.get("tipo") == "azienda" else "cittadino"
+    nome = f.get("nome", "").strip()[:60]
+    dati = {k: f.get(k, "").strip()[:n] for k, n in (("cf", 16), ("indirizzo", 120), ("telefono", 20), ("iban", 34))}
+    dati["colore"] = f.get("colore") if f.get("colore") in COLORI else COLORI[0]
+    mio = (PR.c.utente == u.id) & (PR.c.tipo == tipo)
+    with db.begin() as c:
+        if nome:
+            c.execute(update(U).where(U.c.id == u.id).values(nome=nome))
+        if not c.execute(update(PR).where(mio).values(**dati)).rowcount:
+            c.execute(insert(PR).values(utente=u.id, tipo=tipo, **dati))
+    flash("Modifiche salvate.")
+    return redirect(url_for("home", p="profilo", tipo=tipo))
 
 
 @app.post("/reinvesti")

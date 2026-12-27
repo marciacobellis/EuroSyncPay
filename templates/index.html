@@ -36,14 +36,43 @@ label{display:block;font-weight:500;margin:14px 0 6px}label input,label select{m
 @keyframes su{from{opacity:0;transform:translateY(16px)}}@keyframes vola{50%{transform:translateY(-10px)}}@keyframes cadi{to{top:105vh;transform:rotate(540deg)}}
 @media(max-width:760px){.app,.largo{grid-template-columns:1fr}nav{display:flex;overflow-x:auto;padding:8px;white-space:nowrap}nav small{display:none}main{padding:18px}header{padding:0 12px}header .nome{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
+.io{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;border:1px solid #fff3;background:#ffffff14;border-radius:10px;padding:5px 9px 5px 13px}
+.carta{max-width:340px;aspect-ratio:1.6;margin:18px auto;border-radius:16px;padding:22px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 16px 30px #0004;transition:background .4s;font-family:ui-monospace,monospace;animation:vola 5s ease-in-out infinite}
+.smeraldo{background:linear-gradient(135deg,#0d2a2c,#15805c)}.notte{background:linear-gradient(135deg,#0b1222,#2a4a7c)}.viola{background:linear-gradient(135deg,#231447,#7a4bc4)}.rubino{background:linear-gradient(135deg,#3b0a14,#b3273f)}.oro{background:linear-gradient(135deg,#5a3d05,#c9971f)}
+.carta .marchio{text-align:right;font:700 18px Inter,sans-serif}.chipc{width:44px;height:33px;border-radius:7px;background:linear-gradient(135deg,#f3f5f7,#9aa6b2);display:inline-block;vertical-align:middle;margin-right:10px}.carta .num{font-size:21px;letter-spacing:2px}
+.colori{display:flex;justify-content:center;gap:12px;margin-bottom:18px}.colori label{margin:0;cursor:pointer;position:relative}.colori input{position:absolute;opacity:0;top:0;left:0;width:34px;height:34px;margin:0;padding:0;cursor:pointer;z-index:1}.colori span{display:block;width:34px;height:34px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 0 1px var(--l)}.colori input:checked+span{box-shadow:0 0 0 3px var(--v)}.colori input:focus-visible+span{outline:3px solid #f2a900}
+.piano{border:1px solid var(--l);border-radius:10px;padding:13px;margin-top:12px}
+.carta .top{flex-wrap:nowrap;font-size:13px}.carta .badge{font-size:11px;white-space:nowrap}
+.pqr{container-type:inline-size;margin:14px 0 20px;animation:su .6s ease both}
+.pin{position:relative;overflow:hidden;border-radius:max(16px,2.7cqw);padding:3.3cqw;color:#fff;border:2px solid #4fc79b88;box-shadow:0 18px 34px #0f1b2d33;background:repeating-radial-gradient(circle at 24% 52%,transparent 0 13px,#ffffff08 14px 15px),linear-gradient(115deg,#0f9a6b,#11795a 45%,#0c3a2e)}
+.pin:before{content:"";position:absolute;width:62cqw;height:62cqw;left:-3cqw;top:-6cqw;border-radius:50%;border:1.5px solid #9ff5cf40;box-shadow:0 0 0 2.5cqw #ffffff08,0 0 24px #9ff5cf30}
+.pin>*{position:relative}.ptesta{display:flex;align-items:center;gap:2cqw;flex-wrap:wrap}.ptesta h3{margin:0;font-size:max(15px,3cqw)}
+.ppill{display:inline-block;border:1px solid #ffffff55;background:#ffffff26;border-radius:30px;padding:.35em .8em;font-weight:600;font-size:max(10px,1.6cqw)}
+.pmarca{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:700;font-size:max(12px,1.9cqw)}.pmarca i{font-style:normal;opacity:.55}
+.pcorpo{display:grid;grid-template-columns:36% 1fr;gap:6cqw;margin-top:3cqw}
+.pcodice{position:relative;background:#fff;border-radius:max(10px,1.8cqw);padding:8%;box-shadow:0 8px 20px #0004}.pcodice img{width:100%;display:block}
+.pcodice>span{position:absolute;left:50%;top:50%;translate:-50% -50%;width:19%;aspect-ratio:1;background:#e9faf2;color:#0f8a63;border-radius:20%;display:grid;place-items:center;box-shadow:0 0 0 3px #fff}.pcodice>span svg{width:70%;height:70%}
+.pnota{text-align:center;opacity:.75;font-size:max(9px,1.5cqw);margin:1.8cqw 0 0}
+.ptit{opacity:.7;font-size:max(11px,2cqw)}.pcifra{font-size:max(26px,7.4cqw);font-weight:800;line-height:1.15;white-space:nowrap}
+.pbonus{background:#19b37c55;border-color:#7ef0bd88;box-shadow:0 0 14px #2ee59d55;animation:vola 4s ease-in-out infinite}
+.prighe{margin-top:2.5cqw;border:1px solid #ffffff2e;background:#ffffff17;border-radius:10px;padding:0 1.6cqw;font-size:max(10px,1.7cqw)}
+.prighe div{display:flex;justify-content:space-between;gap:6px;padding:max(6px,1.1cqw) 0;border-bottom:1px solid #ffffff1f}.prighe div:last-child{border:0}.prighe span:before{content:"• ";opacity:.6}.prighe b{text-align:right}
+.pcopia{width:100%;justify-content:space-between;margin-top:2.3cqw;background:#ffffff17;border:1px solid #ffffff33;box-shadow:none;padding:max(8px,1.3cqw);font-size:max(10px,1.7cqw)}.pcopia small{opacity:.65;font-weight:400}
+@container(max-width:430px){.pcorpo{grid-template-columns:1fr;text-align:center}.pcodice{max-width:200px;margin:auto}.pmarca{display:none}.pcopia small{display:none}.pcopia{justify-content:center}}
 </style></head><body>
-{% macro ic(n) %}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ {'dashboard':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z','nuova':'M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6','registro':'M3 6h18v12H3zM3 10h18M7 14h4','clienti':'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6','wallet':'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7l13-4v4M17 14h1','banca':'M3 9l9-5 9 5zM5 10v7M9 10v7M15 10v7M19 10v7M3 20h18','ora':'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2','esci':'M10 4H4v16h6M15 8l4 4-4 4M19 12H9'}[n] }}"/></svg>{% endmacro %}
+{% macro ic(n) %}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ {'dashboard':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z','nuova':'M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6','registro':'M3 6h18v12H3zM3 10h18M7 14h4','clienti':'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 7M18 15c3 1 4 3 4 6','wallet':'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7l13-4v4M17 14h1','banca':'M3 9l9-5 9 5zM5 10v7M9 10v7M15 10v7M19 10v7M3 20h18','ora':'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2','profilo':'M12 9a3 3 0 100 6 3 3 0 000-6zM12 2l2 3 4-1 1 4 3 2-2 3 1 4-4 1-2 4-3-2-3 2-2-4-4-1 1-4-2-3 3-2 1-4 4 1z','esci':'M10 4H4v16h6M15 8l4 4-4 4M19 12H9'}[n] }}"/></svg>{% endmacro %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
 {% macro vuoto(icona,titolo,testo,bottone) %}<div class="box vuoto"><div class="figura">{{ ic(icona) }}</div><h2>{{ titolo }}</h2><p>{{ testo }}</p>{% if u.ruolo=='azienda' %}<a class="btn" href="/?p=nuova">+ {{ bottone }}</a>{% endif %}</div>{% endmacro %}
-{% set az = u.ruolo=='azienda' %}{% set aperte = righe|rejectattr('stato','equalto','pagata')|list %}
+{% set az = u.ruolo=='azienda' %}
+{% macro pos(r) %}<div class="pqr"><div class="pin">
+<div class="ptesta"><h3>QR parcella n. {{ r.id }}</h3><span class="ppill">⏳ In attesa di pagamento</span><span class="pmarca">{{ ic('registro') }}EuroSync <i>Pay</i></span></div>
+<div class="pcorpo"><div><div class="pcodice"><img src="{{ qr[r.id] }}" alt="QR per pagare la parcella {{ r.id }}"><span>{{ ic('registro') }}</span></div><p class="pnota">▣ Inquadra per pagare con carta o app</p></div>
+<div><div class="ptit">Dettagli Pagamento</div><div class="pcifra">{{ r.totale|euro }}</div><span class="ppill pbonus">✨ +{{ ((r.totale/100)|round|int)|euro }} Cashback 1% incluso</span>
+<div class="prighe"><div><span>Euro digitale:</span><b>{{ r.digitale|euro }}</b></div><div><span>Bonifico SEPA:</span><b>{{ r.sepa|euro }}</b></div><div><span>Metodo:</span><b>Carta di prova / QR Pay</b></div></div>
+<button type="button" class="pcopia" data-link="{{ url_for('apri', pid=r.id, _external=True) }}"><span>🔗 Copia link di pagamento ⇪</span><small>Nessuna scadenza</small></button></div></div></div></div>{% endmacro %}{% set aperte = righe|rejectattr('stato','equalto','pagata')|list %}
 <header><span class="marca"><img src="/logo.png" alt="" width="40" height="40" style="border-radius:10px">EuroSync Pay</span>
-<form method="post" action="/esci">{{ csrf() }}<span class="avatar">{% for w in u.nome.split()[:2] %}{{ w[0]|upper }}{% endfor %}</span><span class="nome">{{ u.nome }}</span><button>{{ ic('esci') }}Esci</button></form></header>
-<div class="app"><nav>{% for k,n in ([('dashboard','Dashboard'),('nuova','Nuova Parcella'),('registro','Registro Incassi'),('clienti','Clienti'),('wallet','My Wallet')] if az else [('registro','Le mie parcelle'),('wallet','My Wallet')]) %}<a href="/?p={{ k }}" class="{{ 'on' if pagina==k }}">{{ ic(k) }}{{ n }}</a>{% endfor %}<small><span class="badge">Cashback 1% attivo</span><br>{{ 'Account Business · PMI' if az else 'Account Cittadino' }}</small></nav>
+<form method="post" action="/esci">{{ csrf() }}<a class="io" href="/?p=profilo" title="Apri il tuo profilo"><span class="nome">{{ u.nome }} ⌄</span><span class="avatar">{% for w in u.nome.split()[:2] %}{{ w[0]|upper }}{% endfor %}</span></a><button>{{ ic('esci') }}Esci</button></form></header>
+<div class="app"><nav>{% for k,n in ([('dashboard','Dashboard'),('nuova','Nuova Parcella'),('registro','Registro Incassi'),('clienti','Clienti'),('wallet','My Wallet'),('profilo','Impostazioni')] if az else [('registro','Le mie parcelle'),('wallet','My Wallet'),('profilo','Impostazioni')]) %}<a href="/?p={{ k }}" class="{{ 'on' if pagina==k }}">{{ ic(k) }}{{ n }}</a>{% endfor %}<small><span class="badge">Cashback 1% attivo</span><br>{{ 'Account Business · PMI' if az else 'Account Cittadino' }}</small></nav>
 <main>{% for m in get_flashed_messages() %}<p class="msg" role="status">{{ m }}</p>{% endfor %}
 {% if pagina=='dashboard' %}
 <div class="top"><div><h1>Dashboard</h1><p class="sub">Benvenuto, {{ u.nome.split()[0] }} · Panoramica attività</p></div><a class="btn" href="/?p=nuova">+ Nuova Parcella</a></div>
@@ -60,7 +89,7 @@ label{display:block;font-weight:500;margin:14px 0 6px}label input,label select{m
 <label><input type="checkbox" checked disabled> Cashback 1% per il cliente (incluso)</label><button style="width:100%">Calcola e Genera</button></form>
 <div><div class="box"><h2>Anteprima &amp; Cashback 1%</h2><div class="riga">Importo<b id="a">0,00 €</b></div><div class="riga">Cashback maturato (1%)<b id="b" style="color:var(--v)">0,00 €</b></div><div class="riga">Metodo di pagamento<b>Carta di prova</b></div>
 <div class="foglio"><img src="/logo.png" alt="" width="44"><br><b>EuroSync Pay</b><br><span id="d">0,00 €</span><br><span class="badge">Paga con carta</span></div></div>
-{% if ultima and ultima.stato=='da pagare' %}<div class="box verde"><h2>QR parcella n. {{ ultima.id }}</h2><div class="qr"><img src="{{ qr[ultima.id] }}" alt="QR per il pagamento"></div>Euro digitale {{ ultima.digitale|euro }} · SEPA {{ ultima.sepa|euro }}</div>{% endif %}</div></div>
+{% if ultima and ultima.stato=='da pagare' %}{{ pos(ultima) }}{% endif %}</div></div>
 {% elif pagina=='registro' %}
 <h1>{{ 'Registro Incassi' if az else 'Le mie parcelle' }}</h1><p class="sub">Cerca e filtra i tuoi pagamenti</p>
 <div class="barra" style="margin-bottom:18px"><input class="cerca" id="cerca" type="search" placeholder="Cerca parcella, cliente o importo…" aria-label="Cerca">
@@ -69,12 +98,28 @@ label{display:block;font-weight:500;margin:14px 0 6px}label input,label select{m
 {% if r.sconto %}Dal wallet: {{ r.sconto|euro }}<br>{% endif %}Euro digitale {{ r.digitale|euro }} · SEPA {{ r.sepa|euro }}
 {% if not az and r.stato=='da pagare' %}<form method="post" action="/paga/{{ r.id }}">{{ csrf() }}<label>Carta di PROVA<input name="carta" inputmode="numeric" placeholder="4242 4242 4242 4242" autocomplete="off" required></label><label><input type="checkbox" name="usa_wallet"> Usa il mio wallet</label><button>Paga ora</button></form>
 {% elif az and r.stato=='attesa bonifico' %}<form method="post" action="/bonifico/{{ r.id }}">{{ csrf() }}<button>Conferma bonifico ricevuto</button></form>
-{% elif az and r.stato=='da pagare' %}<div class="qr"><img src="{{ qr[r.id] }}" alt="QR parcella {{ r.id }}"></div>{% endif %}</div>{% endfor %}</div><p class="box" id="niente" hidden>Nessun risultato con questo filtro.</p>
+{% elif az and r.stato=='da pagare' %}{{ pos(r) }}{% endif %}</div>{% endfor %}</div><p class="box" id="niente" hidden>Nessun risultato con questo filtro.</p>
 {% else %}{{ vuoto('registro','Ancora nessuna parcella','Le parcelle compaiono qui per tracciare i pagamenti e accumulare l’1% di cashback.','Crea la prima parcella') }}{% endif %}
 {% elif pagina=='clienti' %}
 <div class="top"><div><h1>Clienti</h1><p class="sub">Gestisci l’anagrafica dei tuoi clienti</p></div><div class="barra"><input class="cerca" id="cerca" type="search" placeholder="Cerca per nome o email…" aria-label="Cerca"><button class="chip on" data-f="">Tutti</button><button class="chip" data-f="cittadino">Cittadini</button><button class="chip" data-f="azienda">Aziende</button><a class="btn" href="/?p=nuova">+ Nuovo cliente</a></div></div>
 {% for c in clienti %}<div class="box voce riga" data-s="{{ info[c].ruolo if c in info else '' }}"><span>{{ info[c].nome if c in info else c }}<br><small class="demo">{{ c }}</small></span><span class="badge">{{ righe|selectattr('cliente','equalto',c)|list|length }} parcelle</span></div>
 {% else %}{{ vuoto('clienti','I clienti compaiono dopo la prima parcella','Ogni volta che crei una parcella, il cliente viene salvato automaticamente qui.','Genera la tua prima parcella') }}{% endfor %}<p class="box" id="niente" hidden>Nessun risultato con questo filtro.</p>
+{% elif pagina=='profilo' %}
+{% set imp = tipo_dati=='azienda' %}{% set colore = profilo.colore if profilo else 'smeraldo' %}
+<div class="top"><div><h1>Profilo e Dati Account</h1><p class="sub">Gestisci le tue informazioni e la carta EuroSync Pay</p></div><div class="barra"><a class="chip {{ '' if imp else 'on' }}" style="text-decoration:none" href="/?p=profilo&tipo=cittadino">Dati Cittadino</a><a class="chip {{ 'on' if imp }}" style="text-decoration:none" href="/?p=profilo&tipo=azienda">Dati Impresa / PMI</a></div></div>
+<div class="due">
+<form class="box" method="post" action="/profilo" id="fp">{{ csrf() }}<input type="hidden" name="tipo" value="{{ tipo_dati }}"><h2>Informazioni Profilo</h2>
+<label>{{ 'Ragione sociale / Nome' if imp else 'Nome e Cognome' }}<input name="nome" id="pn" maxlength="60" value="{{ u.nome }}" required></label>
+<label>{{ 'Codice Fiscale / Partita IVA' if imp else 'Codice Fiscale' }}<input name="cf" maxlength="16" value="{{ profilo.cf if profilo }}" placeholder="dato di prova"></label>
+<label>{{ 'Sede legale' if imp else 'Indirizzo di residenza' }}<input name="indirizzo" maxlength="120" value="{{ profilo.indirizzo if profilo }}" placeholder="es. Via Roma 1, Milano"></label>
+<label>Telefono<input name="telefono" type="tel" maxlength="20" value="{{ profilo.telefono if profilo }}" placeholder="es. +39 000 000 0000"></label>
+<label>IBAN per accredito bonus<input name="iban" maxlength="34" value="{{ profilo.iban if profilo }}" placeholder="IBAN di prova, mai quello vero"></label>
+<button style="width:100%;margin-top:18px">✓ Salva modifiche</button></form>
+<div class="box"><h2>La tua Carta EuroSync Pay &amp; Piano</h2>
+<div class="carta {{ colore }}" id="carta"><div class="marchio">EuroSync Pay</div><div><span class="chipc"></span>)))</div><div class="num">•••• •••• •••• 4829</div><div>12/28<div class="top"><span id="cn">{{ u.nome|upper }}</span><span class="badge">Cashback 1% Attivo</span></div></div></div>
+<div class="colori" role="radiogroup" aria-label="Colore della carta">{% for c in colori %}<label title="{{ c }}"><input type="radio" name="colore" value="{{ c }}" form="fp" aria-label="{{ c }}" {{ 'checked' if c==colore }}><span class="{{ c }}"></span></label>{% endfor %}</div>
+<div class="piano"><b>Piano Standard · Canone: 0,00 €/mese</b><br><span style="color:var(--v)">✓ Cashback 1% incluso</span></div>
+<div class="piano top"><div><b>Passa a Piano Business Pro · 4,90 €/mese</b><br><small class="demo">Fatturazione automatica · Limiti aumentati · Assistenza prioritaria</small></div><button type="button" class="chip" id="pro">Upgrade a Pro</button></div></div></div>
 {% else %}{% set guadagno = (incassato/100)|round|int %}
 <h1>My Wallet</h1><p class="sub">Gestisci il tuo saldo bonus e il cashback accumulato</p>
 <div class="box verde saldo"><span class="badge">Saldo bonus</span><b>{{ u.wallet|euro }}</b><span class="badge">+1% Cashback attivo</span><p style="text-align:right;margin:0">Bonus dalle parcelle: {{ guadagno|euro }}<br>Accredito: in tempo reale</p>{{ ic('wallet') }}</div>
@@ -84,10 +129,14 @@ label{display:block;font-weight:500;margin:14px 0 6px}label input,label select{m
 <p class="demo">Progetto didattico: nessun denaro reale. Non usare carte o documenti veri.</p></main></div>
 <script>
 const q=s=>document.querySelectorAll(s),$=i=>document.getElementById(i);let f='';
+q('[name=colore]').forEach(r=>r.onchange=()=>$('carta').className='carta '+r.value);
+$('pn')?.addEventListener('input',e=>$('cn').textContent=e.target.value.toUpperCase());
+$('pro')?.addEventListener('click',e=>{e.target.textContent='Non disponibile nella demo';e.target.disabled=true});
 function filtra(){const t=($('cerca')?.value||'').toLowerCase();let n=0;q('.voce').forEach(v=>{v.hidden=!((!f||v.dataset.s==f)&&v.textContent.toLowerCase().includes(t));n+=!v.hidden});if($('niente'))$('niente').hidden=n>0||!q('.voce').length&&!f}
 q('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;q('[data-f]').forEach(x=>x.classList.toggle('on',x==b));filtra()});$('cerca')?.addEventListener('input',filtra);
 q('[data-q]').forEach(b=>b.onclick=()=>$('r').value=b.dataset.q.replace('.',','));
 $('importo')?.addEventListener('input',e=>{const n=parseFloat(e.target.value.replace(',','.'))||0,e2=x=>x.toLocaleString('it-IT',{style:'currency',currency:'EUR'});$('a').textContent=$('d').textContent=e2(n);$('b').textContent=e2(Math.round(n)/100)});
+q('.pcopia').forEach(b=>b.onclick=()=>{const t=b.querySelector('span');navigator.clipboard.writeText(b.dataset.link).then(()=>t.textContent='✓ Link copiato',()=>t.textContent=b.dataset.link)});
 $('csv')?.addEventListener('click',()=>{const a=document.createElement('a'),t=['Numero;Cliente;Descrizione;Totale;Stato',...[...q('.voce')].map(v=>v.dataset.csv.replace(/(^|;)([=+\-@])/g,"$1'$2"))].join('\n');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='report.csv';a.click()});
 {% if session.pop('festa', None) %}for(let i=0;i<30;i++){const m=document.createElement('span');m.className='moneta';m.textContent='€';m.style.left=Math.random()*95+'vw';m.style.animationDelay=Math.random()+'s';document.body.append(m)}{% endif %}
 </script></body></html>
