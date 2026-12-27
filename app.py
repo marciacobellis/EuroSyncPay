@@ -97,7 +97,15 @@ def utente():
 def proteggi():
     session.setdefault("csrf", secrets.token_hex(16))
     if request.method == "POST" and request.form.get("csrf") != session["csrf"]:
-        abort(400)
+        flash("La pagina era scaduta: riprova adesso.")
+        return redirect(url_for("home", tipo=request.form.get("ruolo")))
+
+
+@app.after_request
+def niente_cache(risposta):
+    if risposta.mimetype == "text/html":  # evita moduli vecchi col tasto Indietro
+        risposta.headers["Cache-Control"] = "no-store"
+    return risposta
 
 
 def torna(p=""):
