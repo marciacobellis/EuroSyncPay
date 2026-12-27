@@ -1,5 +1,5 @@
 """EuroSync Pay: progetto didattico. Account reali, denaro simulato."""
-import os, secrets, smtplib
+import os, secrets, smtplib, ssl
 from datetime import timedelta
 from email.message import EmailMessage
 from html import escape
@@ -138,8 +138,8 @@ def apri(pid):
     return redirect(url_for("home", p="registro", id=pid))
 
 
-MITTENTE = os.environ.get("SMTP_USER")
-CHIAVE_MAIL = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")
+MITTENTE = os.environ.get("SMTP_USER", "").strip()
+CHIAVE_MAIL = "".join(os.environ.get("SMTP_PASSWORD", "").split())  # toglie ogni spazio
 firma = URLSafeTimedSerializer(app.secret_key, salt="verifica-email")
 
 
@@ -156,7 +156,8 @@ def invia_mail(a, nome, link):
     if os.path.exists(logo):  # senza logo l'email parte comunque
         with open(logo, "rb") as f:
             m.get_payload()[1].add_related(f.read(), "image", "png", cid="<logo>")
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=8) as smtp:
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=8) as smtp:
+        smtp.starttls(context=ssl.create_default_context())
         smtp.login(MITTENTE, CHIAVE_MAIL)
         smtp.send_message(m)
 
