@@ -1,6 +1,7 @@
 """EuroSync Pay: progetto didattico. Account reali, denaro simulato."""
 import os, secrets, smtplib, ssl
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from email.message import EmailMessage
 from html import escape
 from urllib.parse import urlsplit
@@ -8,7 +9,7 @@ from itsdangerous import URLSafeTimedSerializer, BadData
 from types import SimpleNamespace
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import Flask, render_template, request, session, redirect, url_for, flash, abort
-from sqlalchemy import create_engine, MetaData, Table, Column, Integer, String, select, insert, update
+from sqlalchemy import create_engine, MetaData, Table, Column, Integer, String, DateTime, select, insert, update, func
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -40,7 +41,30 @@ PI = Table("piva", meta, Column("utente", Integer, primary_key=True), Column("nu
 PR = Table("profili", meta, Column("utente", Integer, primary_key=True), Column("tipo", String(10), primary_key=True),
            Column("cf", String(16)), Column("indirizzo", String(120)), Column("telefono", String(20)),
            Column("iban", String(34)), Column("colore", String(10)))
+M = Table("movimenti", meta, Column("id", Integer, primary_key=True), Column("utente", Integer), Column("conto", String(10)),
+          Column("importo", Integer), Column("descr", String(120)), Column("metodo", String(40)), Column("quando", DateTime))
+V = Table("visti", meta, Column("utente", Integer, primary_key=True), Column("ruolo", String(10), primary_key=True), Column("ultimo", Integer))
 meta.create_all(db)
+
+
+def muovi(c, utente_id, conto, importo, descr, metodo):
+    c.execute(insert(M).values(utente=utente_id, conto=conto, importo=importo, descr=descr, metodo=metodo,
+                               quando=datetime.now(timezone.utc).replace(tzinfo=None)))
+
+
+def saldo(c, utente_id, conto):
+    return c.execute(select(func.coalesce(func.sum(M.c.importo), 0)).where(M.c.utente == utente_id, M.c.conto == conto)).scalar()
+
+
+def blocca(c, utente_id):  # evita due spese contemporanee dello stesso saldo
+    c.execute(update(U).where(U.c.id == utente_id).values(wallet=U.c.wallet))
+
+
+with db.begin() as c:  # una volta sola: porta sul conto le parcelle già incassate
+    if not c.execute(select(M.c.id).limit(1)).first():
+        for r in c.execute(select(P).where(P.c.stato != "da pagare")).all():
+            muovi(c, r.azienda, "azienda", r.digitale + (r.sepa if r.stato == "pagata" else 0),
+                  f"Incasso Parcella n. {r.id}", "QR Code / Carta")
 COLORI = ["smeraldo", "notte", "viola", "rubino", "oro"]
 
 # Account personale per entrambe le aree: la password sta solo nelle variabili d'ambiente
@@ -126,7 +150,7 @@ def home():
         filtro = P.c.azienda == u.id if u.ruolo == "azienda" else P.c.cliente == u.email
         with db.connect() as c:
             righe = c.execute(select(P).where(filtro).order_by(P.c.id.desc())).all()
-        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "profilo"]
+        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "profilo"]
         if pagina not in valide:
             pagina = valide[1] if u.ruolo == "azienda" else "registro"
         clienti = sorted({r.cliente for r in righe})
@@ -289,17 +313,22 @@ def paga(pid):
     u = utente()
     if not u or u.ruolo != "cittadino":
         abort(403)
-    if request.form.get("carta", "").replace(" ", "") != "4242424242424242":
+    con_saldo = bool(request.form.get("usa_carta"))
+    if not con_saldo and request.form.get("carta", "").replace(" ", "") != "4242424242424242":
         flash("Demo: usa solo la carta di prova 4242 4242 4242 4242. Mai una carta vera.")
         return torna("registro")
     with db.begin() as c:
         r = c.execute(select(P).where(P.c.id == pid, P.c.cliente == u.email)).first()
         if not r:
             abort(404)
-        saldo = c.execute(select(U.c.wallet).where(U.c.id == u.id)).scalar()
-        sconto = min(saldo, r.totale) if request.form.get("usa_wallet") else 0
+        nel_wallet = c.execute(select(U.c.wallet).where(U.c.id == u.id)).scalar()
+        sconto = min(nel_wallet, r.totale) if request.form.get("usa_wallet") else 0
         dovuto = r.totale - sconto
         dig, sepa = min(dovuto, 300000), max(dovuto - 300000, 0)
+        blocca(c, u.id)
+        if con_saldo and r.stato == "da pagare" and saldo(c, u.id, "carta") < dig:
+            flash("Saldo della carta EuroSync insufficiente: ricaricala dal Conto Corrente.")
+            return torna("registro")
         fatto = c.execute(update(P).where(P.c.id == pid, P.c.stato == "da pagare").values(
             sconto=sconto, digitale=dig, sepa=sepa, stato="attesa bonifico" if sepa else "pagata")).rowcount
         if fatto:
@@ -307,6 +336,11 @@ def paga(pid):
             if not preso:
                 abort(409)
             accredita(c, dig, U.c.id == u.id, U.c.id == r.azienda)
+            metodo = "Carta EuroSync" if con_saldo else "QR Code / Carta"
+            muovi(c, r.azienda, "azienda", dig, f"Incasso Parcella n. {pid} (da {u.nome})"[:120], metodo)
+            if con_saldo:
+                muovi(c, u.id, "carta", -dig, f"Pagamento Parcella n. {pid}", metodo)
+            muovi(c, u.id, "avviso", dig, f"Pagamento Parcella n. {pid} confermato", metodo)
             session["festa"] = True
             flash(f"Pagamento riuscito! Bonus: {euro(bonus(dig))}")
     return torna("registro")
@@ -322,6 +356,9 @@ def bonifico(pid):
         r = c.execute(select(P).where(mia)).first()
         if r and c.execute(update(P).where(mia, P.c.stato == "attesa bonifico").values(stato="pagata")).rowcount:
             accredita(c, r.sepa, U.c.id == u.id, U.c.email == r.cliente)
+            muovi(c, u.id, "azienda", r.sepa, f"Saldo Parcella n. {pid}", "Bonifico SEPA")
+            chi = c.execute(select(U.c.id).where(U.c.email == r.cliente)).scalar()
+            muovi(c, chi, "avviso", r.sepa, f"Bonifico Parcella n. {pid} confermato", "Bonifico SEPA")
             flash("Bonifico confermato.")
     return torna("registro")
 
@@ -343,6 +380,112 @@ def salva_profilo():
             c.execute(insert(PR).values(utente=u.id, tipo=tipo, **dati))
     flash("Modifiche salvate.")
     return redirect(url_for("home", p="profilo", tipo=tipo))
+
+
+@app.context_processor
+def aiuti():
+    def dati_conto():
+        u = utente()
+        with db.connect() as c:
+            mov = c.execute(select(M).where(M.c.utente == u.id, M.c.conto == u.ruolo).order_by(M.c.id.desc())).all()
+            d = dict(saldo=saldo(c, u.id, u.ruolo), carta=saldo(c, u.id, "carta"))
+        d["mov"] = [(m, m.quando.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Rome"))) for m in mov]
+        return d
+    def pagamenti():
+        """numero parcella -> (data del pagamento, metodo)"""
+        u, esito = utente(), {}
+        with db.connect() as c:
+            for m in c.execute(select(M).where(M.c.utente == u.id, M.c.conto == "avviso").order_by(M.c.id)).all():
+                numero = m.descr.split("n. ")[-1].split()[0]
+                if m.descr.startswith("Pagamento") and numero.isdigit():
+                    data = m.quando.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/Rome"))
+                    mese = "Gen Feb Mar Apr Mag Giu Lug Ago Set Ott Nov Dic".split()[data.month - 1]
+                    esito[int(numero)] = (f"{data.day} {mese} {data.year}", m.metodo)
+        return esito
+    return dict(dati_conto=dati_conto, pagamenti=pagamenti)
+
+
+def crea_pdf(righe):
+    testo = "BT /F1 12 Tf 60 780 Td 22 TL " + " ".join(
+        "(%s) Tj T*" % r.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") for r in righe) + " ET"
+    flusso = testo.encode("cp1252", "replace")
+    oggetti = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>",
+               b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+               b"<</Length %d>>stream\n%s\nendstream" % (len(flusso), flusso)]
+    pdf, posizioni = b"%PDF-1.4\n", []
+    for i, o in enumerate(oggetti, 1):
+        posizioni.append(len(pdf))
+        pdf += b"%d 0 obj\n%s\nendobj\n" % (i, o)
+    inizio = len(pdf)
+    pdf += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % p for p in posizioni)
+    return pdf + b"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % inizio
+
+
+@app.get("/ricevuta/<int:pid>")
+def ricevuta(pid):
+    u = utente()
+    if not u or u.ruolo != "cittadino":
+        abort(403)
+    with db.connect() as c:
+        r = c.execute(select(P).where(P.c.id == pid, P.c.cliente == u.email, P.c.stato != "da pagare")).first()
+    if not r:
+        abort(404)
+    pdf = crea_pdf(["EuroSync Pay - Ricevuta dimostrativa (nessun valore fiscale)", "",
+                    f"Parcella n. {r.id}: {r.descr}", f"Cliente: {u.nome} - {u.email}",
+                    f"Totale: {euro(r.totale)}", f"Dal wallet: {euro(r.sconto)}",
+                    f"Euro digitale: {euro(r.digitale)}", f"Bonifico SEPA: {euro(r.sepa)}", f"Stato: {r.stato}"])
+    return app.response_class(pdf, mimetype="application/pdf",
+                              headers={"Content-Disposition": f"attachment; filename=ricevuta-{r.id}.pdf"})
+
+
+@app.post("/conto/<azione>")
+def conto(azione):
+    u, v = utente(), centesimi(request.form.get("importo", ""))
+    ok = False
+    if u and v:
+        with db.begin() as c:
+            blocca(c, u.id)
+            if azione == "ricarica" and u.ruolo == "cittadino":
+                muovi(c, u.id, "cittadino", v, "Ricarica conto online", "Simulata")
+                ok = True
+            elif saldo(c, u.id, u.ruolo) >= v:
+                if azione == "carta" and u.ruolo == "cittadino":
+                    muovi(c, u.id, "cittadino", -v, "Ricarica carta EuroSync", "Trasferimento")
+                    muovi(c, u.id, "carta", v, "Ricarica dal conto", "Trasferimento")
+                    ok = True
+                elif azione == "bonifico" and u.ruolo == "azienda":
+                    muovi(c, u.id, "azienda", -v, "Bonifico al conto aziendale", "Bonifico SEPA (simulato)")
+                    ok = True
+    flash("Operazione completata." if ok else "Importo non valido o saldo insufficiente.")
+    return torna("conto")
+
+
+@app.get("/notifiche")
+def notifiche():
+    u = utente()
+    if not u:
+        abort(403)
+    conto = "azienda" if u.ruolo == "azienda" else "avviso"
+    with db.connect() as c:
+        visto = c.execute(select(V.c.ultimo).where(V.c.utente == u.id, V.c.ruolo == u.ruolo)).scalar() or 0
+        mov = c.execute(select(M).where(M.c.utente == u.id, M.c.conto == conto, M.c.importo > 0).order_by(M.c.id.desc()).limit(8)).all()
+        da_pagare = [] if u.ruolo == "azienda" else c.execute(select(P).where(P.c.cliente == u.email, P.c.stato == "da pagare")).all()
+    voci = [{"t": f"Da pagare: {r.descr} ({euro(r.totale)})", "h": f"/?p=registro&id={r.id}"} for r in da_pagare]
+    voci += [{"t": f"✓ {m.descr}: {euro(m.importo)}", "h": "/?p=conto" if u.ruolo == "azienda" else "/?p=registro"} for m in mov]
+    return {"n": len(da_pagare) + sum(m.id > visto for m in mov), "voci": voci, "ultimo": mov[0].id if mov else 0}
+
+
+@app.post("/visto")
+def visto():
+    u, n = utente(), request.form.get("ultimo", type=int)
+    if u and n:
+        mio = (V.c.utente == u.id) & (V.c.ruolo == u.ruolo)
+        with db.begin() as c:
+            blocca(c, u.id)
+            if not c.execute(update(V).where(mio).values(ultimo=n)).rowcount:
+                c.execute(insert(V).values(utente=u.id, ruolo=u.ruolo, ultimo=n))
+    return "", 204
 
 
 @app.post("/reinvesti")

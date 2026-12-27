@@ -1,0 +1,13 @@
+{% set fatti = pagamenti() %}
+{% for r in righe %}{% set aperta = r.stato=='da pagare' %}{% set premio = ((r.digitale/100)|round|int) + (((r.sepa/100)|round|int) if r.stato=='pagata' else 0) %}
+<div class="box pz voce {{ 'no' if r.stato!='pagata' }}" data-s="{{ 'incassate' if r.stato=='pagata' else 'attesa' }}" data-csv="{{ r.id }};{{ u.email }};{{ r.descr }};{{ r.totale|euro }};{{ r.stato }}">
+<div><div class="tondo">{{ ic('borsa') }}</div><h2>n. {{ r.id }}: {{ r.descr }}</h2>
+<div class="meta"><span>✉ {{ r.cliente }}</span>{% if r.id in fatti %}<span>📅 {{ fatti[r.id][0] }}</span><span>💳 {{ fatti[r.id][1] }}</span>{% endif %}</div>
+<span class="quote">Euro digitale: {{ r.digitale|euro }} · SEPA: {{ r.sepa|euro }}{% if r.sconto %} · Wallet: {{ r.sconto|euro }}{% endif %}</span></div>
+<div class="dx2"><span class="badge {{ 'att' if r.stato!='pagata' }}">{{ '✓ Pagata' if r.stato=='pagata' else ('⏳ Da pagare' if aperta else '⏳ In attesa del bonifico') }}</span>
+<span class="importo">{{ r.totale|euro }}</span>
+<span class="badge">✨ +{{ premio|euro }} Cashback 1% {{ 'al pagamento' if aperta else 'accreditato' }}</span>
+{% if aperta %}<form method="post" action="/paga/{{ r.id }}">{{ csrf() }}<input name="carta" inputmode="numeric" placeholder="Carta di prova 4242…" aria-label="Carta di prova" autocomplete="off">
+<label><input type="checkbox" name="usa_carta"> Paga con la carta EuroSync</label><label><input type="checkbox" name="usa_wallet"> Usa il mio wallet</label><button>Paga ora</button></form>
+{% else %}<a class="chip" href="/ricevuta/{{ r.id }}">⤓ Scarica ricevuta PDF</a>{% endif %}</div></div>
+{% endfor %}<p class="box" id="niente" hidden>Nessun risultato con questo filtro.</p>
