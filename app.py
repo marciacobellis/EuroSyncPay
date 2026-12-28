@@ -47,7 +47,14 @@ V = Table("visti", meta, Column("utente", Integer, primary_key=True), Column("ru
 BU = Table("budget", meta, Column("utente", Integer, primary_key=True), Column("limite", Integer))
 D = Table("divisioni", meta, Column("id", Integer, primary_key=True), Column("da", Integer), Column("a", String(120)),
           Column("parcella", Integer), Column("importo", Integer), Column("stato", String(12)))
+B = Table("buoni", meta, Column("id", Integer, primary_key=True), Column("utente", Integer), Column("partner", String(40)),
+          Column("importo", Integer), Column("codice", String(8), unique=True), Column("stato", String(10)))
 meta.create_all(db)
+# partner di fantasia: nome, icona, colore, categorie, etichetta
+PARTNER = [("SpesaVerde", "🥦", "#4a9b3f", "spesa sponsorizzati", "Usa Wallet"), ("Orto in Casa", "🥕", "#c96a12", "spesa", "Usa Wallet"),
+           ("Mercato Blu", "🛒", "#2563a8", "spesa sponsorizzati", "Usa Wallet"), ("GeloBuono", "❄️", "#3b4a8c", "spesa", "Usa Wallet"),
+           ("PedalFood", "🚲", "#0f9d93", "locali sponsorizzati", "Usa Wallet"), ("Caffè Aurora", "☕", "#8a5a2b", "locali", "Usa Wallet"),
+           ("Mani Unite", "🤝", "#d99a0b", "associazioni salute", "Donazione Bonus") ]
 
 
 def muovi(c, utente_id, conto, importo, descr, metodo):
@@ -153,7 +160,7 @@ def home():
         filtro = P.c.azienda == u.id if u.ruolo == "azienda" else P.c.cliente == u.email
         with db.connect() as c:
             righe = c.execute(select(P).where(filtro).order_by(P.c.id.desc())).all()
-        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "budget", "profilo"]
+        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "partner", "budget", "profilo"]
         if pagina not in valide:
             pagina = valide[1] if u.ruolo == "azienda" else "registro"
         clienti = sorted({r.cliente for r in righe})
@@ -404,6 +411,49 @@ def riepilogo(u):
     usato = sum(totali)
     return dict(usato=usato, limite=limite, percento=round(usato * 100 / limite),
                 voci=[(n, v) for (n, _), v in zip(CATEGORIE, totali)])
+
+
+@app.context_processor
+def aiuti_partner():
+    def dati_buoni():
+        with db.connect() as c:
+            righe = c.execute(select(B).where(B.c.utente == utente().id, B.c.stato == "attivo").order_by(B.c.id.desc())).all()
+        return [(b, segno.make(f"EUROSYNC-DEMO|{b.codice}|{b.importo/100:.2f}", error="h").svg_data_uri(scale=6, border=1, light="#fff")) for b in righe]
+    return dict(dati_buoni=dati_buoni, partner=PARTNER)
+
+
+@app.post("/buono")
+def buono():
+    u, f = cittadino(), request.form
+    v, nome = centesimi(f.get("importo", "")), f.get("partner")
+    if not v or nome not in [p[0] for p in PARTNER]:
+        flash("Importo non valido.")
+        return torna("partner")
+    for _ in range(5):  # riprova nel caso raro di codice già usato
+        try:
+            with db.begin() as c:
+                if not c.execute(update(U).where(U.c.id == u.id, U.c.wallet >= v).values(wallet=U.c.wallet - v)).rowcount:
+                    flash("Saldo del My Wallet insufficiente.")
+                    return torna("partner")
+                c.execute(insert(B).values(utente=u.id, partner=nome, importo=v, stato="attivo",
+                                           codice=f"{secrets.randbelow(10**8):08d}"))
+            flash("💡 Buono creato con successo: mostra il codice o inquadra il QR code in cassa.")
+            break
+        except IntegrityError:
+            continue
+    return torna("partner")
+
+
+@app.post("/buono/<int:bid>/annulla")
+def annulla_buono(bid):
+    u = cittadino()
+    with db.begin() as c:
+        mio = (B.c.id == bid) & (B.c.utente == u.id) & (B.c.stato == "attivo")
+        b = c.execute(select(B).where(mio)).first()
+        if b and c.execute(update(B).where(mio).values(stato="annullato")).rowcount:
+            c.execute(update(U).where(U.c.id == u.id).values(wallet=U.c.wallet + b.importo))
+            flash("Buono annullato: l'importo è tornato nel My Wallet.")
+    return torna("partner")
 
 
 @app.context_processor
