@@ -160,7 +160,7 @@ def home():
         filtro = P.c.azienda == u.id if u.ruolo == "azienda" else P.c.cliente == u.email
         with db.connect() as c:
             righe = c.execute(select(P).where(filtro).order_by(P.c.id.desc())).all()
-        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "partner", "budget", "profilo"]
+        valide = ["dashboard", "nuova", "registro", "clienti", "wallet", "conto", "partner", "profilo"] if u.ruolo == "azienda" else ["registro", "wallet", "conto", "partner", "budget", "profilo"]
         if pagina not in valide:
             pagina = valide[1] if u.ruolo == "azienda" else "registro"
         clienti = sorted({r.cliente for r in righe})
@@ -413,20 +413,39 @@ def riepilogo(u):
                 voci=[(n, v) for (n, _), v in zip(CATEGORIE, totali)])
 
 
+# categorie per l'impresa: nome, filtro, sottotitolo, colore, icona (tracciato SVG)
+AZIENDALI = [("Spedizione", "spedizione", "Logistica & Corrieri", "#f28c3a", "M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"),
+             ("Cartoleria", "cartoleria", "Forniture & Cancelleria", "#3b97e3", "M5 3h10v18H5zM8 7h4M8 11h4M19 5v13l-1 3-1-3V5z"),
+             ("Luce e Gas", "luce", "Utenze Energia", "#18a878", "M13 2L5 14h6l-1 8 9-13h-6z"),
+             ("Materie prime", "materie", "Forniture & Materiali", "#eeb22b", "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"),
+             ("Attrezzatura", "attrezzatura", "Strumenti & Macchinari", "#2298a6", "M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5l-8 9a2 2 0 01-3-3z"),
+             ("Assicurazioni", "assicurazioni", "Polizze & Tutela Aziendale", "#5661c9", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8 12l3 3 5-6")]
+
+
+def nomi_partner(ruolo):
+    return [p[0] for p in (AZIENDALI if ruolo == "azienda" else PARTNER)]
+
+
 @app.context_processor
 def aiuti_partner():
+    def piva():
+        with db.connect() as c:
+            return c.execute(select(PI.c.numero).where(PI.c.utente == utente().id)).scalar()
     def dati_buoni():
         with db.connect() as c:
-            righe = c.execute(select(B).where(B.c.utente == utente().id, B.c.stato == "attivo").order_by(B.c.id.desc())).all()
+            righe = c.execute(select(B).where(B.c.utente == utente().id, B.c.stato == "attivo", B.c.partner.in_(nomi_partner(utente().ruolo))).order_by(B.c.id.desc())).all()
         return [(b, segno.make(f"EUROSYNC-DEMO|{b.codice}|{b.importo/100:.2f}", error="h").svg_data_uri(scale=6, border=1, light="#fff")) for b in righe]
-    return dict(dati_buoni=dati_buoni, partner=PARTNER)
+    return dict(dati_buoni=dati_buoni, partner=PARTNER, aziendali=AZIENDALI, piva=piva)
 
 
 @app.post("/buono")
 def buono():
-    u, f = cittadino(), request.form
+    u, f = utente(), request.form
+    if not u:
+        abort(403)
     v, nome = centesimi(f.get("importo", "")), f.get("partner")
-    if not v or nome not in [p[0] for p in PARTNER]:
+    cifre = 6 if u.ruolo == "azienda" else 8
+    if not v or nome not in nomi_partner(u.ruolo):
         flash("Importo non valido.")
         return torna("partner")
     for _ in range(5):  # riprova nel caso raro di codice già usato
@@ -436,7 +455,7 @@ def buono():
                     flash("Saldo del My Wallet insufficiente.")
                     return torna("partner")
                 c.execute(insert(B).values(utente=u.id, partner=nome, importo=v, stato="attivo",
-                                           codice=f"{secrets.randbelow(10**8):08d}"))
+                                           codice=f"{secrets.randbelow(10**cifre):0{cifre}d}"))
             flash("💡 Buono creato con successo: mostra il codice o inquadra il QR code in cassa.")
             break
         except IntegrityError:
@@ -446,7 +465,9 @@ def buono():
 
 @app.post("/buono/<int:bid>/annulla")
 def annulla_buono(bid):
-    u = cittadino()
+    u = utente()
+    if not u:
+        abort(403)
     with db.begin() as c:
         mio = (B.c.id == bid) & (B.c.utente == u.id) & (B.c.stato == "attivo")
         b = c.execute(select(B).where(mio)).first()

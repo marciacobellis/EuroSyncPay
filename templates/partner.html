@@ -3,11 +3,7 @@
 <div class="barra" style="margin-bottom:18px"><input class="cerca" id="cerca" type="search" placeholder="Cerca un partner o un’associazione…" aria-label="Cerca partner">
 <div class="barra">{% for k,n in [('','Tutti'),('sponsorizzati','Sponsorizzati'),('spesa','Spesa'),('salute','Salute & Sociale'),('locali','Locali & Bar'),('associazioni','Associazioni')] %}<button type="button" class="chip {{ 'on' if not k }}" data-f="{{ k }}">{{ n }}</button>{% endfor %}</div></div>
 {% set sotto = {'SpesaVerde':'Spesa biologica','Orto in Casa':'Frutta & Verdura','Mercato Blu':'Supermercato','GeloBuono':'Surgelati','PedalFood':'Delivery cibo','Caffè Aurora':'Bar & Caffetteria','Mani Unite':'Associazione'} %}
-{% if buoni %}<h2>I tuoi buoni attivi</h2>{% for b,img in buoni %}<div class="biglietto">
-<div class="sinistra"><small>BUONO DIGITALE PARTNER</small><h2>{% for p in partner if p[0]==b.partner %}{{ p[1] }} {% endfor %}{{ b.partner }}</h2><div class="valore">{{ b.importo|euro }}</div>Valore spendibile in cassa<br><span class="pronto">Pronto da usare in cassa</span><small>Creato dal tuo saldo My Wallet · Senza scadenza</small></div>
-<div class="destra2"><div class="qrb"><img src="{{ img }}" alt="QR del buono {{ b.codice }}"><img src="/logo.png" alt=""></div>
-<div><div class="cod">Codice: <span class="codice-n">{{ b.codice[:4] }} {{ b.codice[4:] }}</span> <button type="button" style="display:inline-block;padding:4px 8px" aria-label="Copia codice" onclick="navigator.clipboard.writeText('{{ b.codice }}');this.textContent='✓'">⧉</button></div>
-<form method="post" action="/buono/{{ b.id }}/annulla">{{ csrf() }}<button style="margin:12px 0">↩ Annulla e riaccredita</button></form><small>Mostra alla cassa o scansiona</small></div></div></div>{% endfor %}{% endif %}
+{% include 'biglietto.html' %}
 <h2>☆ Consigliati per te</h2><div class="griglia">
 {% for nome,icona,col,cat,tag in partner %}<button type="button" class="voce" data-s="{{ cat }}" data-p="{{ nome }}"><span class="tondo2" style="background:{{ col }}33">{{ icona }}</span><b>{{ nome }}</b><small class="demo">{{ sotto.get(nome,'') }}</small><span class="usa">Usa bonus →</span></button>{% endfor %}</div>
 <p class="box" id="niente" hidden>Nessun partner trovato.</p>

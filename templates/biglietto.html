@@ -1,0 +1,5 @@
+{% if buoni %}<h2>I tuoi buoni attivi</h2>{% for b,img in buoni %}<div class="biglietto">
+<div class="sinistra"><small>BUONO DIGITALE PARTNER</small><h2>{% for p in partner if p[0]==b.partner and not az %}{{ p[1] }} {% endfor %}{{ b.partner }}</h2><div class="valore">{{ b.importo|euro }}</div>Valore spendibile in cassa<br><span class="pronto">Pronto da usare in cassa</span><small>Creato dal tuo saldo My Wallet · Senza scadenza</small></div>
+<div class="destra2"><div class="qrb"><img src="{{ img }}" alt="QR del buono {{ b.codice }}"><img src="/logo.png" alt=""></div>
+<div><div class="cod">Codice: <span class="codice-n">{{ b.codice[:b.codice|length//2] }} {{ b.codice[b.codice|length//2:] }}</span> <button type="button" style="display:inline-block;padding:4px 8px" aria-label="Copia codice" onclick="navigator.clipboard.writeText('{{ b.codice }}');this.textContent='✓'">⧉</button></div>
+<form method="post" action="/buono/{{ b.id }}/annulla">{{ csrf() }}<button style="margin:12px 0">↩ Annulla e riaccredita</button></form><small>Mostra alla cassa o scansiona</small></div></div></div>{% endfor %}{% endif %}

@@ -1,0 +1,12 @@
+{% set buoni = dati_buoni() %}
+<div class="top"><div><h1>Partner &amp; Convenzioni</h1><p class="sub">Spendi il saldo del tuo Wallet aziendale presso i partner (categorie dimostrative)</p></div><span class="badge" style="font-size:15px;padding:10px 18px">Saldo Wallet Aziendale: {{ u.wallet|euro }}</span></div>
+<div class="barra" style="margin-bottom:22px;justify-content:flex-start"><input class="cerca" id="cerca" type="search" placeholder="Cerca un partner…" aria-label="Cerca partner" style="max-width:250px">
+<button type="button" class="chip on" data-f="">Tutti</button>{% for n,k,d,col,i in aziendali %}<button type="button" class="chip" data-f="{{ k }}">{{ n }}</button>{% endfor %}</div>
+{% include 'biglietto.html' %}
+<div class="conv">{% for n,k,d,col,i in aziendali %}<div class="voce" data-s="{{ k }}" style="--k:{{ col }}">
+<svg class="i sfondo" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ i }}"/></svg>
+<div class="testa"><span class="pallino"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ i }}"/></svg></span><div><h2>{{ n }}</h2>{{ d }}<br><span class="badge">Usa bonus wallet</span></div></div>
+<button type="button" data-p="{{ n }}">Usa bonus →</button></div>{% endfor %}</div>
+<p class="box" id="niente" hidden>Nessun partner trovato.</p>
+<dialog id="nuovo" class="box"><form method="post" action="/buono">{{ csrf() }}<h2 id="np"></h2><input type="hidden" name="partner" id="ip"><label>Importo dal Wallet (€)<input name="importo" inputmode="decimal" value="{{ '%.2f'|format(u.wallet/100) }}" required></label><p class="demo">Disponibile: {{ u.wallet|euro }}</p><button style="width:100%" {{ 'disabled' if u.wallet<=0 }}>Genera codice e QR</button></form><form method="dialog"><button class="chip" style="margin:10px auto 0">Chiudi</button></form></dialog>
+<script>document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{document.getElementById('np').textContent=b.dataset.p;document.getElementById('ip').value=b.dataset.p;document.getElementById('nuovo').showModal()})</script>
